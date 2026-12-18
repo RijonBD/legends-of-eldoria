@@ -193,11 +193,70 @@ function Quests({accepted,setAccepted,notify}:{accepted:string[];setAccepted:Rea
   </>;
 }
 function World({notify}:{notify:(s:string)=>void}) {
-  const regions=[{name:"Greywatch Outpost",desc:"A guarded settlement on the edge of the old kingdom.",state:"SAFE ZONE",level:"Recommended level 1–8",x:"18%",y:"40%"},{name:"Whispering Woods",desc:"A tangled forest where old magic lingers.",state:"EXPLORED",level:"Recommended level 8–15",x:"56%",y:"28%"},{name:"The Ashen Highlands",desc:"A harsh stretch of scorched earth and broken keeps.",state:"DANGEROUS",level:"Recommended level 15–22",x:"78%",y:"67%"},{name:"Sunken Sanctuary",desc:"A lost temple swallowed by the marsh.",state:"UNDISCOVERED",level:"Recommended level 20+",x:"36%",y:"76%"}];
-  const [selected,setSelected]=useState(1);
+  const regions = [
+    {id:"greywatch",name:"Greywatch March",owner:"The Crown",status:"SETTLED",level:"1–8",desc:"A fertile borderland of watchtowers, farms and old stone roads.",x:245,y:280,fill:"#78865a",path:"M90 175 L220 110 L345 155 L375 260 L315 350 L190 365 L105 300 Z"},
+    {id:"whisper",name:"Whispering Woods",owner:"Unclaimed",status:"WILDERNESS",level:"8–15",desc:"An ancient forest where the trees are older than the kingdoms and strange lights drift after dusk.",x:475,y:210,fill:"#526d4b",path:"M345 155 L495 105 L620 155 L600 275 L505 335 L375 260 Z"},
+    {id:"ashen",name:"Ashen Highlands",owner:"The Ashen Clans",status:"CONTESTED",level:"15–22",desc:"A rugged highland of broken keeps, black stone ridges and dangerous passes.",x:755,y:250,fill:"#88745a",path:"M620 155 L800 115 L920 205 L875 330 L735 365 L600 275 Z"},
+    {id:"sunken",name:"Sunken Reach",owner:"Uncharted",status:"UNDISCOVERED",level:"20+",desc:"A drowned lowland concealing a forgotten sanctuary beneath the marsh.",x:490,y:475,fill:"#557b79",path:"M190 365 L315 350 L505 335 L735 365 L690 500 L535 565 L335 540 L210 475 Z"},
+    {id:"crown",name:"Crownlands",owner:"The Crown",status:"CAPITAL REGION",level:"1–12",desc:"The old kingdom's heartland, guarded by its citadel and the King's Road.",x:235,y:440,fill:"#9a885c",path:"M105 300 L190 365 L210 475 L120 520 L55 430 Z"}
+  ];
+  const [selected,setSelected]=useState("whisper");
+  const [zoom,setZoom]=useState(1);
+  const active=regions.find(r=>r.id===selected) || regions[1];
+  const [showBorders,setShowBorders]=useState(true);
+  const [showLabels,setShowLabels]=useState(true);
   return <>
-    <PageHeading eyebrow="BEYOND THE HORIZON" title="The known world" text="The map is incomplete. The stories are not."/>
-    <div className="world-layout"><section className="world-map panel-card"><div className="map-topline"><span>THE NORTHREACH · REGIONAL CHART</span><span>✦ CARTOGRAPHER'S COPY</span></div><div className="map-canvas"><div className="map-grid"/><div className="map-mountains">⌁　⌁　⌁<br/>　⌁　⌁　⌁</div><div className="map-river"/><div className="map-forest forest-one">♠ ♠ ♠<br/>♠ ♠ ♠</div><div className="map-forest forest-two">♠ ♠<br/>♠ ♠ ♠</div>{regions.map((r,i)=><button key={r.name} className={`map-pin ${selected===i?"pin-selected":""} ${r.state==="UNDISCOVERED"?"pin-unknown":""}`} style={{left:r.x,top:r.y}} onClick={()=>setSelected(i)}><i/ ><span>{r.name}</span></button>)}<div className="map-compass">N<br/>✦</div><div className="map-scale">0 ───── 50 LEAGUES</div></div><div className="map-legend"><span><i className="legend-safe"/> SAFE</span><span><i className="legend-known"/> KNOWN</span><span><i className="legend-unknown"/> UNCHARTED</span></div></section><section className="panel-card region-info"><div className="eyebrow">REGION DETAILS</div><div className="region-icon">⌖</div><div className="eyebrow">{regions[selected].state}</div><h2>{regions[selected].name}</h2><p>{regions[selected].desc}</p><div className="region-level"><Shield size={15}/>{regions[selected].level}</div><div className="sheet-divider"/><div className="region-facts"><div><span>DISCOVERY</span><b>{selected===3?"Unknown":"Recorded"}</b></div><div><span>TRAVEL TIME</span><b>{selected===0?"Nearby":selected===1?"1h 20m":selected===2?"3h 45m":"Unknown"}</b></div></div><button className="primary-btn full-btn" onClick={()=>notify(selected===3?"This region has not been discovered yet.":"Travel feature coming soon.")}>{selected===3?"UNDISCOVERED":"PLAN JOURNEY"} <ArrowUpRight size={15}/></button></section></div>
+    <PageHeading eyebrow="THE NORTHREACH · WORLD ATLAS" title="Explore the realm" text="A living map of kingdoms, wildlands and forgotten places." action={<div className="capacity-pill"><Compass size={15}/> CARTOGRAPHER'S VIEW</div>}/>
+    <div className="atlas-toolbar">
+      <div className="atlas-legend"><span><i className="atlas-dot crown"/> Crownlands</span><span><i className="atlas-dot wild"/> Wilderness</span><span><i className="atlas-dot danger"/> Contested</span><span><i className="atlas-dot unknown"/> Uncharted</span></div>
+      <div className="atlas-tools"><button className={showBorders?"tool-active":""} onClick={()=>setShowBorders(v=>!v)}>BORDERS</button><button className={showLabels?"tool-active":""} onClick={()=>setShowLabels(v=>!v)}>LABELS</button><button onClick={()=>setZoom(v=>Math.max(.8,v-.15))}>−</button><span>{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(v=>Math.min(1.6,v+.15))}>+</button><button onClick={()=>setZoom(1)}>RESET</button></div>
+    </div>
+    <div className="atlas-layout">
+      <section className="atlas-frame panel-card">
+        <div className="atlas-map-stage">
+          <svg className="atlas-svg" viewBox="0 0 1000 650" role="img" aria-label="Illustrated interactive fantasy map of the Northreach">
+            <defs>
+              <linearGradient id="atlasLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#b7a477"/><stop offset="1" stopColor="#6e7651"/></linearGradient>
+              <pattern id="atlasPaper" width="34" height="34" patternUnits="userSpaceOnUse"><path d="M0 8 Q12 2 24 9 T48 8 M4 28 Q16 22 30 29" fill="none" stroke="#e0d1a0" strokeOpacity=".08" strokeWidth="1"/></pattern>
+              <filter id="atlasGlow"><feGaussianBlur stdDeviation="5"/></filter>
+            </defs>
+            <rect width="1000" height="650" fill="#243c3b"/>
+            <rect width="1000" height="650" fill="url(#atlasPaper)"/>
+            <g opacity=".22" fill="none" stroke="#9bb8a2" strokeWidth="2"><path d="M0 100 Q150 60 300 115 T620 95 T1000 125"/><path d="M0 570 Q170 520 350 570 T700 560 T1000 590"/><path d="M30 0 Q90 160 35 330 T60 650"/><path d="M940 0 Q880 170 950 330 T920 650"/></g>
+            <g transform={`translate(500 325) scale(${zoom}) translate(-500 -325)`}>
+              <path d="M90 175 L220 110 L345 155 L495 105 L620 155 L800 115 L920 205 L875 330 L735 365 L690 500 L535 565 L335 540 L210 475 L120 520 L55 430 L105 300 Z" fill="url(#atlasLand)" stroke="#d1bd89" strokeWidth="8" strokeLinejoin="round"/>
+              <g fill="none" stroke="#d9c89d" strokeOpacity=".18" strokeWidth="2"><path d="M120 220 Q250 170 365 210 T590 200 T850 235"/><path d="M100 390 Q280 335 430 395 T770 420"/><path d="M250 500 Q420 440 620 500"/></g>
+              {regions.map(r=><g key={r.id} onClick={()=>setSelected(r.id)} className="atlas-region" role="button" aria-label={r.name} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(r.id);}}}>
+                <path d={r.path} fill={r.fill} fillOpacity={selected===r.id?".88":".66"} stroke={showBorders?(selected===r.id?"#f1d99b":"#d5c493"):"transparent"} strokeWidth={selected===r.id?5:2} strokeLinejoin="round"/>
+                {selected===r.id&&<path d={r.path} fill="none" stroke="#f2d99a" strokeWidth="12" opacity=".3" filter="url(#atlasGlow)"/>}
+                {showLabels&&<text x={r.x} y={r.y} textAnchor="middle" className="atlas-region-label">{r.name}</text>}
+              </g>)}
+              <g className="atlas-terrain" fill="#394b35" opacity=".9"><text x="120" y="240">♠ ♠ ♠</text><text x="390" y="185">♠ ♠ ♠ ♠</text><text x="445" y="245">♠ ♠ ♠</text><text x="760" y="185">▲ ▲ ▲</text><text x="805" y="245">▲ ▲</text><text x="340" y="470">♠ ♠</text></g>
+              <g fill="none" stroke="#d0c08e" strokeWidth="5" strokeLinecap="round" opacity=".85"><path d="M230 425 Q290 355 430 280 T770 250"/><path d="M230 425 Q350 455 470 480"/></g>
+              <g fill="#e5d5a7" stroke="#564a31" strokeWidth="3"><circle cx="230" cy="425" r="10"/><circle cx="470" cy="280" r="8"/><circle cx="770" cy="250" r="8"/><circle cx="490" cy="475" r="7"/></g>
+              <g className="atlas-place-label"><text x="245" y="414">KING'S HOLD</text><text x="486" y="268">ELDERWATCH</text><text x="785" y="238">STONEFALL</text></g>
+              <g transform="translate(500 325)" fill="none" stroke="#e7d7ad" strokeOpacity=".5"><circle r="245"/><circle r="205"/><path d="M-270 0H270 M0 -270V270"/></g>
+            </g>
+            <g className="atlas-compass" transform="translate(925 75)"><path d="M0 -25 L9 0 L0 25 L-9 0 Z" fill="#d8c28f"/><text x="0" y="-34" textAnchor="middle">N</text></g>
+            <text x="28" y="620" className="atlas-map-caption">NORTHREACH · WESTERN FRONTIER</text>
+            <text x="972" y="620" textAnchor="end" className="atlas-map-caption">ILLUSTRATIVE WORLD MAP · PROTOTYPE</text>
+          </svg>
+        </div>
+        <div className="atlas-map-footer"><span>✦ SELECT A TERRITORY TO INSPECT IT</span><span>5 REGIONS CHARTED</span></div>
+      </section>
+      <aside className="panel-card atlas-details">
+        <div className="eyebrow">REGION DOSSIER</div>
+        <div className="atlas-region-emblem">⌖</div>
+        <span className={`atlas-status status-${active.status.toLowerCase().replaceAll(" ","-")}`}>{active.status}</span>
+        <h2>{active.name}</h2>
+        <p>{active.desc}</p>
+        <div className="atlas-detail-line"><span>CONTROL</span><b>{active.owner}</b></div>
+        <div className="atlas-detail-line"><span>THREAT RATING</span><b>Level {active.level}</b></div>
+        <div className="atlas-detail-line"><span>SETTLEMENTS</span><b>{active.id==="crown"?"3":active.id==="greywatch"?"2":active.id==="whisper"?"1":"Unknown"}</b></div>
+        <button className="primary-btn full-btn" onClick={()=>notify(active.status==="UNDISCOVERED"?"This territory has not been explored yet.":"Travel system is a prototype — no journey will be started.")}>{active.status==="UNDISCOVERED"?"UNEXPLORED":"INSPECT REGION"} <ArrowUpRight size={15}/></button>
+        <div className="atlas-note"><Shield size={14}/> Territory ownership and travel are illustrative demo data.</div>
+      </aside>
+    </div>
   </>;
 }
 
