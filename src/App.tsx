@@ -204,13 +204,14 @@ function World({notify}:{notify:(s:string)=>void}) {
   const [zoom,setZoom]=useState(1);
   const [pan,setPan]=useState({x:0,y:0});
   const drag=useRef<{pointerId:number;startX:number;startY:number;originX:number;originY:number;moved:boolean}|null>(null);
+  const suppressClick=useRef(false);
   const [discovered,setDiscovered]=useState<string[]>(["greywatch","whisper","ashen","crown"]);
   const [showSettlements,setShowSettlements]=useState(true);
   const active=regions.find(r=>r.id===selected) || regions[1];
   const activeDiscovered=discovered.includes(active.id);
-  const beginPan=(e:React.PointerEvent<HTMLDivElement>)=>{if(e.button!==0)return;drag.current={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,originX:pan.x,originY:pan.y,moved:false};e.currentTarget.setPointerCapture(e.pointerId);};
+  const beginPan=(e:React.PointerEvent<HTMLDivElement>)=>{if(e.button!==0)return;drag.current={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,originX:pan.x,originY:pan.y,moved:false};};
   const movePan=(e:React.PointerEvent<HTMLDivElement>)=>{const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>4)d.moved=true;if(d.moved)setPan({x:d.originX+dx,y:d.originY+dy});};
-  const endPan=(e:React.PointerEvent<HTMLDivElement>)=>{if(drag.current?.pointerId===e.pointerId)drag.current=null;};
+  const endPan=(e:React.PointerEvent<HTMLDivElement>)=>{if(drag.current?.pointerId===e.pointerId){suppressClick.current=drag.current.moved;drag.current=null;}};
   const resetCamera=()=>{setZoom(1);setPan({x:0,y:0});};
   const chartRegion=()=>{if(!discovered.includes(active.id)){setDiscovered(v=>[...v,active.id]);notify(active.name+" added to your atlas.");}else notify("Region dossier opened.");};
   const [showBorders,setShowBorders]=useState(true);
@@ -236,7 +237,7 @@ function World({notify}:{notify:(s:string)=>void}) {
             <g transform={`translate(${500+pan.x} ${325+pan.y}) scale(${zoom}) translate(-500 -325)`}>
               <path d="M90 175 L220 110 L345 155 L495 105 L620 155 L800 115 L920 205 L875 330 L735 365 L690 500 L535 565 L335 540 L210 475 L120 520 L55 430 L105 300 Z" fill="url(#atlasLand)" stroke="#d1bd89" strokeWidth="8" strokeLinejoin="round"/>
               <g fill="none" stroke="#d9c89d" strokeOpacity=".18" strokeWidth="2"><path d="M120 220 Q250 170 365 210 T590 200 T850 235"/><path d="M100 390 Q280 335 430 395 T770 420"/><path d="M250 500 Q420 440 620 500"/></g>
-              {regions.map(r=><g key={r.id} data-region-id={r.id} onClick={()=>{if(!drag.current?.moved)setSelected(r.id);}} className="atlas-region" role="button" aria-label={r.name} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(r.id);}}}>
+              {regions.map(r=><g key={r.id} data-region-id={r.id} onClick={()=>{if(!suppressClick.current)setSelected(r.id);else suppressClick.current=false;}} className="atlas-region" role="button" aria-label={r.name} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(r.id);}}}>
                 <path d={r.path} fill={r.fill} fillOpacity={selected===r.id?".88":".66"} stroke={showBorders?(selected===r.id?"#f1d99b":"#d5c493"):"transparent"} strokeWidth={selected===r.id?5:2} strokeLinejoin="round"/>
                 {selected===r.id&&<path d={r.path} fill="none" stroke="#f2d99a" strokeWidth="12" opacity=".3" filter="url(#atlasGlow)"/>}
                 {showLabels&&<text x={r.x} y={r.y} textAnchor="middle" className="atlas-region-label">{discovered.includes(r.id)?r.name:"Uncharted"}</text>}{!discovered.includes(r.id)&&<text x={r.x} y={r.y+20} textAnchor="middle" className="atlas-secret-mark">?</text>}
