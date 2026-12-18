@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Backpack, Bell, ChevronDown, Compass, Gem, Heart, Map, Menu, Plus,
   ScrollText, Search, Settings, Shield, Sparkles, Star, Sword, Swords,
@@ -202,18 +202,28 @@ function World({notify}:{notify:(s:string)=>void}) {
   ];
   const [selected,setSelected]=useState("whisper");
   const [zoom,setZoom]=useState(1);
+  const [pan,setPan]=useState({x:0,y:0});
+  const drag=useRef<{pointerId:number;startX:number;startY:number;originX:number;originY:number;moved:boolean}|null>(null);
+  const [discovered,setDiscovered]=useState<string[]>(["greywatch","whisper","ashen","crown"]);
+  const [showSettlements,setShowSettlements]=useState(true);
   const active=regions.find(r=>r.id===selected) || regions[1];
+  const activeDiscovered=discovered.includes(active.id);
+  const beginPan=(e:React.PointerEvent<HTMLDivElement>)=>{if(e.button!==0)return;drag.current={pointerId:e.pointerId,startX:e.clientX,startY:e.clientY,originX:pan.x,originY:pan.y,moved:false};e.currentTarget.setPointerCapture(e.pointerId);};
+  const movePan=(e:React.PointerEvent<HTMLDivElement>)=>{const d=drag.current;if(!d||d.pointerId!==e.pointerId)return;const dx=e.clientX-d.startX,dy=e.clientY-d.startY;if(Math.abs(dx)+Math.abs(dy)>4)d.moved=true;if(d.moved)setPan({x:d.originX+dx,y:d.originY+dy});};
+  const endPan=(e:React.PointerEvent<HTMLDivElement>)=>{if(drag.current?.pointerId===e.pointerId)drag.current=null;};
+  const resetCamera=()=>{setZoom(1);setPan({x:0,y:0});};
+  const chartRegion=()=>{if(!discovered.includes(active.id)){setDiscovered(v=>[...v,active.id]);notify(active.name+" added to your atlas.");}else notify("Region dossier opened.");};
   const [showBorders,setShowBorders]=useState(true);
   const [showLabels,setShowLabels]=useState(true);
   return <>
     <PageHeading eyebrow="THE NORTHREACH · WORLD ATLAS" title="Explore the realm" text="A living map of kingdoms, wildlands and forgotten places." action={<div className="capacity-pill"><Compass size={15}/> CARTOGRAPHER'S VIEW</div>}/>
     <div className="atlas-toolbar">
       <div className="atlas-legend"><span><i className="atlas-dot crown"/> Crownlands</span><span><i className="atlas-dot wild"/> Wilderness</span><span><i className="atlas-dot danger"/> Contested</span><span><i className="atlas-dot unknown"/> Uncharted</span></div>
-      <div className="atlas-tools"><button className={showBorders?"tool-active":""} onClick={()=>setShowBorders(v=>!v)}>BORDERS</button><button className={showLabels?"tool-active":""} onClick={()=>setShowLabels(v=>!v)}>LABELS</button><button onClick={()=>setZoom(v=>Math.max(.8,v-.15))}>−</button><span>{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(v=>Math.min(1.6,v+.15))}>+</button><button onClick={()=>setZoom(1)}>RESET</button></div>
+      <div className="atlas-tools"><button className={showBorders?"tool-active":""} onClick={()=>setShowBorders(v=>!v)}>BORDERS</button><button className={showLabels?"tool-active":""} onClick={()=>setShowLabels(v=>!v)}>LABELS</button><button className={showSettlements?"tool-active":""} onClick={()=>setShowSettlements(v=>!v)}>PLACES</button><button onClick={()=>setZoom(v=>Math.max(.8,v-.15))}>−</button><span>{Math.round(zoom*100)}%</span><button onClick={()=>setZoom(v=>Math.min(1.8,v+.15))}>+</button><button onClick={resetCamera}>RESET VIEW</button></div>
     </div>
     <div className="atlas-layout">
       <section className="atlas-frame panel-card">
-        <div className="atlas-map-stage">
+        <div className="atlas-map-stage" onPointerDown={beginPan} onPointerMove={movePan} onPointerUp={endPan} onPointerCancel={endPan}>
           <svg className="atlas-svg" viewBox="0 0 1000 650" role="img" aria-label="Illustrated interactive fantasy map of the Northreach">
             <defs>
               <linearGradient id="atlasLand" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#b7a477"/><stop offset="1" stopColor="#6e7651"/></linearGradient>
@@ -223,18 +233,18 @@ function World({notify}:{notify:(s:string)=>void}) {
             <rect width="1000" height="650" fill="#243c3b"/>
             <rect width="1000" height="650" fill="url(#atlasPaper)"/>
             <g opacity=".22" fill="none" stroke="#9bb8a2" strokeWidth="2"><path d="M0 100 Q150 60 300 115 T620 95 T1000 125"/><path d="M0 570 Q170 520 350 570 T700 560 T1000 590"/><path d="M30 0 Q90 160 35 330 T60 650"/><path d="M940 0 Q880 170 950 330 T920 650"/></g>
-            <g transform={`translate(500 325) scale(${zoom}) translate(-500 -325)`}>
+            <g transform={`translate(${500+pan.x} ${325+pan.y}) scale(${zoom}) translate(-500 -325)`}>
               <path d="M90 175 L220 110 L345 155 L495 105 L620 155 L800 115 L920 205 L875 330 L735 365 L690 500 L535 565 L335 540 L210 475 L120 520 L55 430 L105 300 Z" fill="url(#atlasLand)" stroke="#d1bd89" strokeWidth="8" strokeLinejoin="round"/>
               <g fill="none" stroke="#d9c89d" strokeOpacity=".18" strokeWidth="2"><path d="M120 220 Q250 170 365 210 T590 200 T850 235"/><path d="M100 390 Q280 335 430 395 T770 420"/><path d="M250 500 Q420 440 620 500"/></g>
-              {regions.map(r=><g key={r.id} onClick={()=>setSelected(r.id)} className="atlas-region" role="button" aria-label={r.name} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(r.id);}}}>
+              {regions.map(r=><g key={r.id} data-region-id={r.id} onClick={()=>{if(!drag.current?.moved)setSelected(r.id);}} className="atlas-region" role="button" aria-label={r.name} tabIndex={0} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSelected(r.id);}}}>
                 <path d={r.path} fill={r.fill} fillOpacity={selected===r.id?".88":".66"} stroke={showBorders?(selected===r.id?"#f1d99b":"#d5c493"):"transparent"} strokeWidth={selected===r.id?5:2} strokeLinejoin="round"/>
                 {selected===r.id&&<path d={r.path} fill="none" stroke="#f2d99a" strokeWidth="12" opacity=".3" filter="url(#atlasGlow)"/>}
-                {showLabels&&<text x={r.x} y={r.y} textAnchor="middle" className="atlas-region-label">{r.name}</text>}
+                {showLabels&&<text x={r.x} y={r.y} textAnchor="middle" className="atlas-region-label">{discovered.includes(r.id)?r.name:"Uncharted"}</text>}{!discovered.includes(r.id)&&<text x={r.x} y={r.y+20} textAnchor="middle" className="atlas-secret-mark">?</text>}
               </g>)}
               <g className="atlas-terrain" fill="#394b35" opacity=".9"><text x="120" y="240">♠ ♠ ♠</text><text x="390" y="185">♠ ♠ ♠ ♠</text><text x="445" y="245">♠ ♠ ♠</text><text x="760" y="185">▲ ▲ ▲</text><text x="805" y="245">▲ ▲</text><text x="340" y="470">♠ ♠</text></g>
               <g fill="none" stroke="#d0c08e" strokeWidth="5" strokeLinecap="round" opacity=".85"><path d="M230 425 Q290 355 430 280 T770 250"/><path d="M230 425 Q350 455 470 480"/></g>
-              <g fill="#e5d5a7" stroke="#564a31" strokeWidth="3"><circle cx="230" cy="425" r="10"/><circle cx="470" cy="280" r="8"/><circle cx="770" cy="250" r="8"/><circle cx="490" cy="475" r="7"/></g>
-              <g className="atlas-place-label"><text x="245" y="414">KING'S HOLD</text><text x="486" y="268">ELDERWATCH</text><text x="785" y="238">STONEFALL</text></g>
+              {showSettlements&&<g fill="#e5d5a7" stroke="#564a31" strokeWidth="3"><circle cx="230" cy="425" r="10"/><circle cx="470" cy="280" r="8"/><circle cx="770" cy="250" r="8"/><circle cx="490" cy="475" r="7"/></g>}
+              {showSettlements&&<g className="atlas-place-label"><text x="245" y="414">KING'S HOLD</text><text x="486" y="268">ELDERWATCH</text><text x="785" y="238">STONEFALL</text></g>}
               <g transform="translate(500 325)" fill="none" stroke="#e7d7ad" strokeOpacity=".5"><circle r="245"/><circle r="205"/><path d="M-270 0H270 M0 -270V270"/></g>
             </g>
             <g className="atlas-compass" transform="translate(925 75)"><path d="M0 -25 L9 0 L0 25 L-9 0 Z" fill="#d8c28f"/><text x="0" y="-34" textAnchor="middle">N</text></g>
@@ -242,19 +252,19 @@ function World({notify}:{notify:(s:string)=>void}) {
             <text x="972" y="620" textAnchor="end" className="atlas-map-caption">ILLUSTRATIVE WORLD MAP · PROTOTYPE</text>
           </svg>
         </div>
-        <div className="atlas-map-footer"><span>✦ SELECT A TERRITORY TO INSPECT IT</span><span>5 REGIONS CHARTED</span></div>
+        <div className="atlas-map-footer"><span>✦ SELECT A TERRITORY TO INSPECT IT</span><span>{discovered.length} / {regions.length} REGIONS DISCOVERED</span></div>
       </section>
       <aside className="panel-card atlas-details">
         <div className="eyebrow">REGION DOSSIER</div>
         <div className="atlas-region-emblem">⌖</div>
-        <span className={`atlas-status status-${active.status.toLowerCase().replace(/ /g,"-")}`}>{active.status}</span>
+        <span className={`atlas-status status-${activeDiscovered?active.status.toLowerCase().replace(/ /g,"-"):"undiscovered"}`}>{activeDiscovered?active.status:"UNDISCOVERED"}</span>
         <h2>{active.name}</h2>
         <p>{active.desc}</p>
-        <div className="atlas-detail-line"><span>CONTROL</span><b>{active.owner}</b></div>
+        <div className="atlas-detail-line"><span>CONTROL</span><b>{activeDiscovered?active.owner:"Unknown"}</b></div>
         <div className="atlas-detail-line"><span>THREAT RATING</span><b>Level {active.level}</b></div>
-        <div className="atlas-detail-line"><span>SETTLEMENTS</span><b>{active.id==="crown"?"3":active.id==="greywatch"?"2":active.id==="whisper"?"1":"Unknown"}</b></div>
-        <button className="primary-btn full-btn" onClick={()=>notify(active.status==="UNDISCOVERED"?"This territory has not been explored yet.":"Travel system is a prototype — no journey will be started.")}>{active.status==="UNDISCOVERED"?"UNEXPLORED":"INSPECT REGION"} <ArrowUpRight size={15}/></button>
-        <div className="atlas-note"><Shield size={14}/> Territory ownership and travel are illustrative demo data.</div>
+        <div className="atlas-detail-line"><span>SETTLEMENTS</span><b>{activeDiscovered?(active.id==="crown"?"3":active.id==="greywatch"?"2":active.id==="whisper"?"1":"Unknown"):"Hidden"}</b></div>
+        <button className="primary-btn full-btn" onClick={chartRegion}>{activeDiscovered?"INSPECT REGION":"CHART REGION"} <ArrowUpRight size={15}/></button>
+        <div className="atlas-note"><Shield size={14}/> Drag to pan · use zoom controls · chart undiscovered regions. Demo data only.</div>
       </aside>
     </div>
   </>;
