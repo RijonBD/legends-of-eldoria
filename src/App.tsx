@@ -247,7 +247,7 @@ function World({notify}:{notify:(s:string)=>void}) {
       <aside className="panel-card atlas-details">
         <div className="eyebrow">REGION DOSSIER</div>
         <div className="atlas-region-emblem">⌖</div>
-        <span className={`atlas-status status-${active.status.toLowerCase().replaceAll(" ","-")}`}>{active.status}</span>
+        <span className={`atlas-status status-${active.status.toLowerCase().replace(/ /g,"-")}`}>{active.status}</span>
         <h2>{active.name}</h2>
         <p>{active.desc}</p>
         <div className="atlas-detail-line"><span>CONTROL</span><b>{active.owner}</b></div>
